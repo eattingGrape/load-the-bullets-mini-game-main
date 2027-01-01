@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#24140d">
+  <title>西部牛仔 · 协议自检</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%2324140d' stroke='%23d9a441' stroke-width='4'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='36' font-family='Georgia,serif' fill='%23f2ca76'%3EC%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="/js/connection.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">C</span><span><strong>西部牛仔</strong><small>COWBOY SHOWDOWN</small></span></a>
+    <span id="state" class="connection-state is-offline">未连接</span>
+  </header>
+  <main class="app-shell">
+    <section class="panel selftest-card">
+      <p class="kicker">协议自检</p>
+      <h1>连接自检</h1>
+      <p class="waiting-copy">验证连接、消息格式与异常提示。此页仅用于自检，不代替正式小镇。</p>
+      <div class="button-row">
+        <button id="connect" class="button button-primary" type="button">连接 WebSocket</button>
+        <button id="send" class="button button-secondary" type="button" disabled>发送未知类型</button>
+        <button id="clear" class="button button-ghost" type="button">清空日志</button>
+      </div>
+      <pre id="log" class="selftest-log">等待操作…</pre>
+      <p><a class="text-link" href="/">返回正式客户端</a></p>
+    </section>
+  </main>
+  <script>
+    (function () {
+      'use strict';
+      const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+      const url = scheme + '://' + (location.host || 'localhost') + '/ws';
+      const logEl = document.getElementById('log');
+      const stateEl = document.getElementById('state');
+      const connectBtn = document.getElementById('connect');
+      const sendBtn = document.getElementById('send');
+      let connection = null;
+
+      function log(line) {
+        logEl.textContent += '\n' + line;
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+
+      function setState(text, className) {
+        stateEl.textContent = text;
+        stateEl.className = 'connection-state ' + className;
+      }
+
+      connectBtn.addEventListener('click', function () {
+        if (connection && connection.socket) {
+          connection.close();
+          return;
+        }
+
+        log('→ 连接 ' + url);
+        setState('正在连接', 'is-connecting');
+        connectBtn.disabled = true;
+        sendBtn.disabled = true;
+        connection = new CowboyConnection(url);
+        connection.onOpen(function () {
+          setState('已连接', 'is-online');
+          connectBtn.disabled = false;
+          connectBtn.textContent = '断开';
+          sendBtn.disabled = false;
+          log('✓ 连接成功');
+        });
+        connection.onAny(function (message) {
+          log('← ' + JSON.stringify(message));
+        });
+        connection.onError(function () {
+          log('! WebSocket 错误');
+        });
+        connection.onClose(function (event) {
+          setState('未连接', 'is-offline');
+          connectBtn.disabled = false;
+          connectBtn.textContent = '连接 WebSocket';
+          sendBtn.disabled = true;
+          log('✗ 连接已关闭（code=' + event.code + '）');
+        });
+        if (!connection.connect()) {
+          setState('未连接', 'is-offline');
+          connectBtn.disabled = false;
+          log('! 无法创建 WebSocket');
+        }
+      });
+
+      sendBtn.addEventListener('click', function () {
+        if (!connection || !connection.isOpen) return;
+        const fields = { t: Date.now() };
+        if (connection.send('UNKNOWN_SELFTEST', fields)) {
+          log('→ ' + JSON.stringify({ type: 'UNKNOWN_SELFTEST', t: fields.t }));
+        }
+      });
+
+      document.getElementById('clear').addEventListener('click', function () {
+        logEl.textContent = '等待操作…';
+      });
+    })();
+  </script>
+</body>
+</html>

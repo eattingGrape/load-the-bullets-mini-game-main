@@ -1,0 +1,5 @@
+build/
+env.dev.sh
+*.o
+*.a
+*.so
